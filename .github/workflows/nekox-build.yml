@@ -32,9 +32,10 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK / NDK
-        env:
-          SKIP_JDK_VERSION_CHECK: "1"
         run: |
+          JDK17=$(ls -d /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*/*/ 2>/dev/null | head -1)
+          if [ -n "$JDK17" ]; then export JAVA_HOME="${JDK17%/}"; export PATH="$JAVA_HOME/bin:$PATH"; fi
+          echo "sdkmanager JDK: $JAVA_HOME"
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)
           export PATH="$SDKM:$PATH"
           echo "sdkmanager: $(command -v sdkmanager)"

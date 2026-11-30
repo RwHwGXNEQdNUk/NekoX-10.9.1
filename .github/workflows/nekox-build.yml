@@ -32,6 +32,8 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK / NDK
+        env:
+          SKIP_JDK_VERSION_CHECK: "1"
         run: |
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)
           export PATH="$SDKM:$PATH"

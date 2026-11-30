@@ -53,9 +53,11 @@ jobs:
 
       - name: Init native submodules
         run: |
+          git submodule update --init --depth 1 TMessagesProj/jni/libwebp
           git submodule update --init --depth 1 TMessagesProj/jni/libvpx
           git submodule update --init --depth 1 TMessagesProj/jni/ffmpeg
           git submodule update --init --depth 1 TMessagesProj/jni/boringssl
+          ls TMessagesProj/jni/libwebp | head -3
 
       - name: Build libvpx + ffmpeg
         run: |

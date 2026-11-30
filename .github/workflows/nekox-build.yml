@@ -36,8 +36,8 @@ jobs:
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)
           export PATH="$SDKM:$PATH"
           echo "sdkmanager: $(command -v sdkmanager)"
-          (yes | sdkmanager --licenses > /dev/null 2>&1) || true
-          echo "y" | sdkmanager --install "ndk;21.4.7075529" "platforms;android-32" "build-tools;32.0.0" --sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > /dev/null
+          printf "y\n%.0s" {1..50} | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "ndk;21.4.7075529" "platforms;android-32" "build-tools;32.0.0" --sdk_root="$ANDROID_HOME"
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/21.4.7075529" >> local.properties
           ls "$ANDROID_HOME/ndk"

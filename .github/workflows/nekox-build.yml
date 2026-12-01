@@ -59,21 +59,41 @@ jobs:
           git submodule update --init --depth 1 TMessagesProj/jni/boringssl
           ls TMessagesProj/jni/libwebp | head -3
 
+      - name: Restore native artifacts
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            TMessagesProj/jni/ffmpeg/build
+            TMessagesProj/jni/libvpx/build
+            TMessagesProj/jni/boringssl/build
+            TMessagesProj/jni/libwebp/build
+            TMessagesProj/src/main/libs
+          key: nekox1091-native-v2
+
       - name: Build libvpx + ffmpeg
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           ./run init libs libvpx
           ./run init libs ffmpeg
 
       - name: Build BoringSSL
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           ./run init action boringssl
           ./run init libs boringssl
 
       - name: Build Telegram native libs
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           export COMPILE_NATIVE=1
           ./run libs native
           find TMessagesProj/src/main/libs -name '*.so' | head -20
+
+      - name: Drop CMake intermediates to avoid duplicate jniLibs
+        run: |
+          rm -rf TMessagesProj/build/intermediates/cxx TMessagesProj/build/intermediates/merged_jni_libs
+          ls TMessagesProj/src/main/libs
 
       - name: Install signing keystore
         run: |

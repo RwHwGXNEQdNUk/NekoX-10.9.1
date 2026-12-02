@@ -100,6 +100,13 @@ jobs:
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > TMessagesProj/release.keystore
           ls -l TMessagesProj/release.keystore
 
+      - name: Patch BuildVars to use injected api id
+        run: |
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i 's|public static int APP_ID = 4;|public static int APP_ID = BuildConfig.APP_ID;|' $F
+          sed -i 's|public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";|public static String APP_HASH = BuildConfig.APP_HASH;|' $F
+          grep -n "APP_ID\|APP_HASH" $F | head -6
+
       - name: Gradle build
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}

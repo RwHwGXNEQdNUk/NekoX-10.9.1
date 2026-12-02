@@ -33,12 +33,15 @@ jobs:
         run: |
           git clone --filter=blob:none --no-checkout --depth 1 https://github.com/NextAlone/Nagram.git ng
           cd ng
-          git sparse-checkout init --cone
-          git sparse-checkout set TMessagesProj/jni/tgnet TMessagesProj/src/main/java/org/telegram/tgnet
           git fetch --depth 1 origin ${{ github.event.inputs.core }}
-          git checkout -q FETCH_HEAD
+          git checkout -q FETCH_HEAD -- \
+            TMessagesProj/jni/tgnet \
+            TMessagesProj/src/main/java/org/telegram/tgnet \
+            TMessagesProj/jni/TgNetWrapper.cpp \
+            TMessagesProj/jni/NativeLoader.cpp
           find TMessagesProj/jni/tgnet -type f | wc -l
           find TMessagesProj/src/main/java/org/telegram/tgnet -type f | wc -l
+          ls -la TMessagesProj/jni/TgNetWrapper.cpp
 
       - name: Swap core into NekoX tree
         run: |
@@ -46,6 +49,8 @@ jobs:
           cp -a ng/TMessagesProj/jni/tgnet src/TMessagesProj/jni/
           mkdir -p src/TMessagesProj/src/main/java/org/telegram
           cp -a ng/TMessagesProj/src/main/java/org/telegram/tgnet src/TMessagesProj/src/main/java/org/telegram/
+          cp -f ng/TMessagesProj/jni/TgNetWrapper.cpp src/TMessagesProj/jni/TgNetWrapper.cpp
+          cp -f ng/TMessagesProj/jni/NativeLoader.cpp src/TMessagesProj/jni/NativeLoader.cpp
           echo "--- swapped ---"
           find src/TMessagesProj/jni/tgnet -type f | wc -l
           find src/TMessagesProj/src/main/java/org/telegram/tgnet -type f | wc -l
@@ -74,6 +79,18 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "ndk.dir=$ANDROID_HOME/ndk/21.4.7075529" >> local.properties
 
+      - name: Restore native artifacts
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/TMessagesProj/jni/ffmpeg/build
+            src/TMessagesProj/jni/libvpx/build
+            src/TMessagesProj/jni/boringssl/build
+            src/TMessagesProj/jni/libwebp/build
+            src/TMessagesProj/src/main/libs
+          key: nekox933-core-native-v3
+
       - name: Init native submodules
         run: |
           cd src
@@ -83,18 +100,21 @@ jobs:
           git submodule update --init --depth 1 TMessagesProj/jni/boringssl
 
       - name: Build libvpx + ffmpeg
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           cd src
           ./run init libs libvpx
           ./run init libs ffmpeg
 
       - name: Build BoringSSL
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           cd src
           ./run init action boringssl
           ./run init libs boringssl
 
       - name: Build Telegram native libs
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           cd src
           export COMPILE_NATIVE=1

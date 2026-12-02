@@ -150,7 +150,7 @@ jobs:
         run: |
           cd src
           sed -i -e "s/16384/6144/g" gradle.properties || true
-          ./gradlew --no-daemon TMessagesProj:assemble${{ github.event.inputs.flavor }}
+          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000 TMessagesProj:assemble${{ github.event.inputs.flavor }}
           find TMessagesProj/build/outputs/apk -name '*.apk'
 
       - name: Publish APK

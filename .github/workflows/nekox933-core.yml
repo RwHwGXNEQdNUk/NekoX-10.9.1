@@ -55,6 +55,57 @@ jobs:
           find src/TMessagesProj/jni/tgnet -type f | wc -l
           find src/TMessagesProj/src/main/java/org/telegram/tgnet -type f | wc -l
 
+      - name: Patch NekoX sources for new core
+        run: |
+          cat > patch_nekox.py <<'PATCH_EOF'
+          import re, sys, pathlib
+          base = pathlib.Path("src/TMessagesProj/src/main/java/tw/nekomimi/nekogram")
+
+          def rw(p, fn):
+              p = base / p
+              s = p.read_text(encoding="utf-8")
+              s2 = fn(s)
+              p.write_text(s2, encoding="utf-8")
+              print("patched", p)
+
+          # 1) PrivacyUtil: account.* 请求迁到 tgnet.tl.TL_account
+          def privacy(s):
+              if "import org.telegram.tgnet.tl.TL_account" not in s:
+                  s = s.replace("import org.telegram.tgnet.TLRPC",
+                                "import org.telegram.tgnet.TLRPC\nimport org.telegram.tgnet.tl.TL_account", 1)
+              return s.replace("TLRPC.TL_account_", "TL_account.")
+          rw("utils/PrivacyUtil.kt", privacy)
+
+          # 2) TelegramAPITranslator: translateResultText -> translateResult, text 变 TextWithEntities 列表
+          def translator(s):
+              s = s.replace("TLRPC.TL_messages_translateResultText", "TLRPC.TL_messages_translateResult")
+              s = s.replace("req.msg_id = 0\n", "")
+              s = s.replace("req.text = query", "req.text.add(TLRPC.TL_textWithEntities().apply { text = query })")
+              s = s.replace("it.resume(res.text)", "it.resume(res.result.firstOrNull()?.text ?: \"\")")
+              return s
+          rw("transtale/source/TelegramAPITranslator.kt", translator)
+
+          # 3) MessageTrans: poll 的 question/answer.text 变成 TL_textWithEntities；被上游删掉的翻译字段直接停用
+          def messagetrans(s):
+              s = s.replace("content = poll.question\n", "content = poll.question.text\n")
+              s = s.replace("content += answer.text\n", "content += answer.text.text\n")
+              s = s.replace("db.query(pool.question)", "db.query(pool.question.text)")
+              s = s.replace("db.query(it.text)", "db.query(it.text.text)")
+              s = re.sub(r"\n(\s*)pool\.translatedQuestion\s*=.*", r"\n\1// [core-swap] upstream removed poll translate fields", s)
+              s = re.sub(r"\n(\s*)it\.translatedText\s*=.*", r"\n\1// [core-swap] upstream removed poll translate fields", s)
+              return s
+          rw("parts/MessageTrans.kt", messagetrans)
+
+          # 4) PollTransUpdates: 上游已删 poll 翻译字段，改为 no-op
+          def polltrans(s):
+              s = s.replace("poll.translatedQuestion = media.poll.translatedQuestion", "// [core-swap] no-op")
+              s = re.sub(r"answer\.translatedText = .*", "// [core-swap] no-op", s)
+              return s
+          rw("parts/PollTransUpdates.kt", polltrans)
+          print("ALL PATCHED")
+          PATCH_EOF
+          python3 patch_nekox.py
+
       - name: Install native build tools
         run: |
           sudo apt-get update -qq
@@ -121,6 +172,19 @@ jobs:
           ./run libs native
           find TMessagesProj/src/main/libs -name '*.so' | head
           rm -rf TMessagesProj/build/intermediates/cxx TMessagesProj/build/intermediates/merged_jni_libs
+
+      - name: Build v2ray aar
+        run: |
+          cd src
+          git submodule update --init v2ray
+          curl -sL https://storage.googleapis.com/golang/go1.16.linux-amd64.tar.gz -o /tmp/go.tgz
+          tar -xzf /tmp/go.tgz -C /tmp
+          export PATH=/tmp/go/bin:$PATH
+          export GOPATH=$HOME/go
+          go version
+          bash bin/libs/v2ray/init.sh
+          bash bin/libs/v2ray/build.sh
+          ls -la TMessagesProj/libs
 
       - name: Signing keystore
         run: |

@@ -84,7 +84,7 @@ jobs:
           ], add_import="import org.telegram.tgnet.tl.TL_account")
 
           rw("transtale/source/TelegramAPITranslator.kt", [
-              ("import org.telegram.tgnet.TLRPC.TL_messages_translateResultText", ""),
+              ("import org.telegram.tgnet.TLRPC.TL_messages_translateResultText", "import org.telegram.tgnet.TLRPC.TL_messages_translateResult"),
               ("TL_messages_translateResultText", "TL_messages_translateResult"),
               ("            req.msg_id = 0\n", ""),
               ("            req.from_lang = null\n", ""),
@@ -110,6 +110,37 @@ jobs:
           s = s.replace("poll.translatedQuestion = media.poll.translatedQuestion", "// [core-swap] no-op")
           s = re.sub(r"answer\.translatedText = .*", "// [core-swap] no-op", s)
           p.write_text(s, encoding="utf-8")
+
+          # ---- 批量：上游 12.3.1 删除了 TLRPC.account_Password / TLRPC.TL_account_password ----
+          # 9.3.3 的 Java UI 仍引用旧名，统一改到 TL_account.Password 并补 import
+          root = pathlib.Path("src/TMessagesProj/src/main/java/org/telegram")
+          RENAMES = [
+              ("TLRPC.TL_account_password", "TL_account.Password"),
+              ("TLRPC.account_Password",    "TL_account.Password"),
+              ("TLRPC.TL_account_getPassword", "TL_account.getPassword"),
+              ("TLRPC.TL_account_getPrivacy",  "TL_account.getPrivacy"),
+              ("TLRPC.TL_account_setPrivacy",  "TL_account.setPrivacy"),
+              ("TLRPC.TL_account_privacyRules","TL_account.privacyRules"),
+          ]
+          changed = 0
+          for f in root.rglob("*.java"):
+              if "tgnet" in f.parts:
+                  continue
+              t = f.read_text(encoding="utf-8", errors="ignore")
+              o = t
+              for a, b in RENAMES:
+                  t = t.replace(a, b)
+              if t != o:
+                  if "import org.telegram.tgnet.tl.TL_account;" not in t:
+                      t = t.replace("package org.telegram", "package org.telegram", 1)
+                      idx = t.find("\nimport ")
+                      if idx > 0:
+                          t = t[:idx] + "\nimport org.telegram.tgnet.tl.TL_account;" + t[idx:]
+                  f.write_text(t, encoding="utf-8")
+                  changed += 1
+                  print("renamed", f.name)
+          print("java files touched:", changed)
+
           print("ALL PATCHED")
           PATCH_EOF
           python3 patch_nekox.py

@@ -155,7 +155,7 @@ jobs:
 
       - name: Publish APK
         run: |
-          APK=$(find src/TMessagesProj/build/outputs/apk -name '*.apk' | head -1)
+          APK=$(find src/TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk' | head -1)
           echo "APK=$APK"
           cp "$APK" ./NekoX-933-core.apk
       - uses: actions/upload-artifact@v4

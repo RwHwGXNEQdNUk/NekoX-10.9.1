@@ -173,12 +173,24 @@ jobs:
           find TMessagesProj/src/main/libs -name '*.so' | head
           rm -rf TMessagesProj/build/intermediates/cxx TMessagesProj/build/intermediates/merged_jni_libs
 
+      - name: Save native artifacts
+        if: always() && steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            src/TMessagesProj/jni/ffmpeg/build
+            src/TMessagesProj/jni/libvpx/build
+            src/TMessagesProj/jni/boringssl/build
+            src/TMessagesProj/jni/libwebp/build
+            src/TMessagesProj/src/main/libs
+          key: nekox933-core-native-v3
+
       - name: Build v2ray aar
         run: |
           cd src
           git submodule update --init v2ray
-          curl -sL https://storage.googleapis.com/golang/go1.16.linux-amd64.tar.gz -o /tmp/go.tgz
-          tar -xzf /tmp/go.tgz -C /tmp
+          curl -fsSL https://go.dev/dl/go1.16.15.linux-amd64.tar.gz -o /tmp/go.tgz
+          tar -xzf /tmp/go.tgz -C /tmp || { ls -la /tmp/go.tgz; head -c 300 /tmp/go.tgz; exit 1; }
           export PATH=/tmp/go/bin:$PATH
           export GOPATH=$HOME/go
           go version

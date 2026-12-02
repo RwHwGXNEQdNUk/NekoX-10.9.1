@@ -143,6 +143,7 @@ jobs:
           key: nekox933-core-native-v3
 
       - name: Init native submodules
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           cd src
           git submodule update --init --depth 1 TMessagesProj/jni/libwebp

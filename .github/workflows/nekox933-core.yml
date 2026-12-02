@@ -194,7 +194,11 @@ jobs:
           export PATH=/tmp/go/bin:$PATH
           export GOPATH=$HOME/go
           go version
-          bash bin/libs/v2ray/init.sh
+          export GO111MODULE=on
+          cd v2ray
+          go mod download
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20210220033013-bdb1ca9a1e08
+          cd ..
           bash bin/libs/v2ray/build.sh
           ls -la TMessagesProj/libs
 

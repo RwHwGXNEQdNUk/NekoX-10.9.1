@@ -1,0 +1,137 @@
+name: NekoX 9.3.3 core-swap
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: 'core commit (12.3.1 = b919e02f8ce1de73859ef6d6f8ed6ce333819eb9)'
+        required: false
+        default: 'b919e02f8ce1de73859ef6d6f8ed6ce333819eb9'
+      flavor:
+        description: 'gradle assemble suffix'
+        required: false
+        default: 'MiniRelease'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Fetch NekoX 9.3.3 source
+        run: |
+          git init src
+          cd src
+          git remote add origin https://github.com/RwHwGXNEQdNUk/NekoX-apk.git
+          git fetch --depth 1 origin 6d0964f9950e3fb9f898bccbd9e0c3f261a53938
+          git checkout -q FETCH_HEAD
+          ls | head
+
+      - name: Fetch core from Nagram 12.3.1
+        run: |
+          git clone --filter=blob:none --no-checkout --depth 1 https://github.com/NextAlone/Nagram.git ng
+          cd ng
+          git sparse-checkout init --cone
+          git sparse-checkout set TMessagesProj/jni/tgnet TMessagesProj/src/main/java/org/telegram/tgnet
+          git fetch --depth 1 origin ${{ github.event.inputs.core }}
+          git checkout -q FETCH_HEAD
+          find TMessagesProj/jni/tgnet -type f | wc -l
+          find TMessagesProj/src/main/java/org/telegram/tgnet -type f | wc -l
+
+      - name: Swap core into NekoX tree
+        run: |
+          rm -rf src/TMessagesProj/jni/tgnet src/TMessagesProj/src/main/java/org/telegram/tgnet
+          cp -a ng/TMessagesProj/jni/tgnet src/TMessagesProj/jni/
+          mkdir -p src/TMessagesProj/src/main/java/org/telegram
+          cp -a ng/TMessagesProj/src/main/java/org/telegram/tgnet src/TMessagesProj/src/main/java/org/telegram/
+          echo "--- swapped ---"
+          find src/TMessagesProj/jni/tgnet -type f | wc -l
+          find src/TMessagesProj/src/main/java/org/telegram/tgnet -type f | wc -l
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq yasm nasm cmake ninja-build pkg-config > /dev/null
+          yasm --version | head -1
+
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK / NDK
+        run: |
+          JDK17=$(ls -d /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*/*/ 2>/dev/null | head -1)
+          if [ -n "$JDK17" ]; then export JAVA_HOME="${JDK17%/}"; export PATH="$JAVA_HOME/bin:$PATH"; fi
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)
+          export PATH="$SDKM:$PATH"
+          printf "y\n%.0s" {1..50} | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "ndk;21.4.7075529" "platforms;android-32" "build-tools;32.0.0" --sdk_root="$ANDROID_HOME"
+          cd src
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "ndk.dir=$ANDROID_HOME/ndk/21.4.7075529" >> local.properties
+
+      - name: Init native submodules
+        run: |
+          cd src
+          git submodule update --init --depth 1 TMessagesProj/jni/libwebp
+          git submodule update --init --depth 1 TMessagesProj/jni/libvpx
+          git submodule update --init --depth 1 TMessagesProj/jni/ffmpeg
+          git submodule update --init --depth 1 TMessagesProj/jni/boringssl
+
+      - name: Build libvpx + ffmpeg
+        run: |
+          cd src
+          ./run init libs libvpx
+          ./run init libs ffmpeg
+
+      - name: Build BoringSSL
+        run: |
+          cd src
+          ./run init action boringssl
+          ./run init libs boringssl
+
+      - name: Build Telegram native libs
+        run: |
+          cd src
+          export COMPILE_NATIVE=1
+          ./run libs native
+          find TMessagesProj/src/main/libs -name '*.so' | head
+          rm -rf TMessagesProj/build/intermediates/cxx TMessagesProj/build/intermediates/merged_jni_libs
+
+      - name: Signing keystore
+        run: |
+          cd src
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > TMessagesProj/release.keystore
+
+      - name: Gradle build
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          cd src
+          sed -i -e "s/16384/6144/g" gradle.properties || true
+          ./gradlew --no-daemon TMessagesProj:assemble${{ github.event.inputs.flavor }}
+          find TMessagesProj/build/outputs/apk -name '*.apk'
+
+      - name: Publish APK
+        run: |
+          APK=$(find src/TMessagesProj/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK=$APK"
+          cp "$APK" ./NekoX-933-core.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NekoX-933-core
+          path: NekoX-933-core.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: core-${{ github.run_number }}
+          name: NekoX 9.3.3 + core ${{ github.run_number }}
+          files: NekoX-933-core.apk
+          token: ${{ secrets.GITHUB_TOKEN }}

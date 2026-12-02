@@ -106,6 +106,9 @@ jobs:
           sed -i 's|public static int APP_ID = 4;|public static int APP_ID = BuildConfig.APP_ID;|' $F
           sed -i 's|public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";|public static String APP_HASH = BuildConfig.APP_HASH;|' $F
           grep -n "APP_ID\|APP_HASH" $F | head -6
+          C=TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+          sed -i 's|appId = BuildVars.OFFICAL_APP_ID;|appId = BuildConfig.APP_ID;|' $C
+          grep -n "appId = " $C | head -4
 
       - name: Gradle build
         env:

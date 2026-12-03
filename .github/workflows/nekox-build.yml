@@ -117,7 +117,19 @@ jobs:
           sed -i 's|appId = BuildVars.OFFICAL_APP_ID;|appId = 36418950;|' $C
           sed -i 's|BuildVars.APP_ID, deviceModel|36418950, deviceModel|' $C
           grep -n "appId = \|36418950" $C | head -4
-          sed -i 's|APP_VERSION_CODE=.*|APP_VERSION_CODE=771|' gradle.properties || true
+          python3 - <<'EOF'
+p = "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
+s = open(p, encoding="utf-8").read()
+anchor = "        native_init(currentAccount, version, layer, apiId,"
+if "NKX_DEBUG" not in s:
+    s = s.replace(anchor,
+        '        android.util.Log.e("NKX_DEBUG", "apiId=" + apiId + " BuildVars.APP_ID=" + BuildVars.APP_ID + " hash=" + BuildVars.APP_HASH);\n' + anchor, 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("instrumented")
+else:
+    print("already")
+EOF
+          grep -n "NKX_DEBUG" TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
 
       - name: Gradle build
         env:

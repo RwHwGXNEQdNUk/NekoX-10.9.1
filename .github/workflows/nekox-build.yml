@@ -139,7 +139,7 @@ jobs:
       - name: Collect APK
         id: apk
         run: |
-          APK=$(find TMessagesProj/build/outputs/apk -name '*.apk' | head -1)
+          APK=$(find TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk' | head -1)
           echo "path=$APK" >> $GITHUB_OUTPUT
           ls -l "$APK"
 

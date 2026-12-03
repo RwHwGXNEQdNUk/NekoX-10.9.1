@@ -117,7 +117,7 @@ jobs:
           sed -i 's|appId = BuildVars.OFFICAL_APP_ID;|appId = 36418950;|' $C
           sed -i 's|BuildVars.APP_ID, deviceModel|36418950, deviceModel|' $C
           grep -n "appId = \|36418950" $C | head -4
-          sed -i 's|        native_init(currentAccount, version, layer, apiId,|        android.util.Log.e("NKX_DEBUG", "apiId=" + apiId + " hash=" + BuildVars.APP_HASH);\\n        native_init(currentAccount, version, layer, apiId,|' $C
+          sed -i 's|        native_init(currentAccount, version, layer, apiId,|        android.util.Log.e("NKX_DEBUG", "apiId=" + apiId + " hash=" + BuildVars.APP_HASH); native_init(currentAccount, version, layer, apiId,|' $C
           grep -n "NKX_DEBUG" $C
           grep -n "NKX_DEBUG" TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
 

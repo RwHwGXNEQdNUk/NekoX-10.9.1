@@ -106,9 +106,18 @@ jobs:
           sed -i 's|public static int APP_ID = 4;|public static int APP_ID = BuildConfig.APP_ID;|' $F
           sed -i 's|public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";|public static String APP_HASH = BuildConfig.APP_HASH;|' $F
           grep -n "APP_ID\|APP_HASH" $F | head -6
+          sed -i 's|public static int APP_ID = BuildConfig.APP_ID;|public static int APP_ID = 36418950;|' $F
+          sed -i 's|public static String APP_HASH = BuildConfig.APP_HASH;|public static String APP_HASH = "3c1b87853c355a8715a25175b4a29110";|' $F
+          sed -i 's|public static int OFFICAL_APP_ID = 4;|public static int OFFICAL_APP_ID = 36418950;|' $F
+          sed -i 's|public static String OFFICAL_APP_HASH = "014b35b6184100b085b0d0572f9b5103";|public static String OFFICAL_APP_HASH = "3c1b87853c355a8715a25175b4a29110";|' $F
+          sed -i 's|public static int TGX_APP_ID = 21724;|public static int TGX_APP_ID = 36418950;|' $F
+          sed -i 's|public static String TGX_APP_HASH = "3e0cb5efcd52300aec5994fdfc5bdc16";|public static String TGX_APP_HASH = "3c1b87853c355a8715a25175b4a29110";|' $F
+          grep -n "APP_ID\|APP_HASH" $F | head -8
           C=TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
-          sed -i 's|appId = BuildVars.OFFICAL_APP_ID;|appId = BuildConfig.APP_ID;|' $C
-          grep -n "appId = " $C | head -4
+          sed -i 's|appId = BuildVars.OFFICAL_APP_ID;|appId = 36418950;|' $C
+          sed -i 's|BuildVars.APP_ID, deviceModel|36418950, deviceModel|' $C
+          grep -n "appId = \|36418950" $C | head -4
+          sed -i 's|APP_VERSION_CODE=.*|APP_VERSION_CODE=771|' gradle.properties || true
 
       - name: Gradle build
         env:
@@ -120,7 +129,7 @@ jobs:
           TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
           sed -i -e "s/16384/6144/g" gradle.properties || true
-          ./gradlew --no-daemon TMessagesProj:assemble${{ github.event.inputs.flavor }}
+          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000 TMessagesProj:assemble${{ github.event.inputs.flavor }}
           find TMessagesProj/build/outputs/apk -name '*.apk' | head
           echo "=== embedded credentials check ==="
           grep -rh "APP_ID\|APP_HASH" $(find TMessagesProj/build -name BuildConfig.java | head -1) || true
